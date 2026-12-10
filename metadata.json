@@ -1,0 +1,6 @@
+{
+  "name": "Power & Parliament",
+  "description": "India: Power & Parliament — an Indian political strategy and constitutional government simulation game covering Panchayat to Lok Sabha elections, Parliament, Cabinet governance, Centre-State relations, and budgets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

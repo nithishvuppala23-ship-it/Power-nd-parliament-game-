@@ -1,0 +1,166 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened global primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // 3. Entity validation helpers
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.preferredDifficulty is string &&
+             data.preferredDifficulty in ['REFORMER', 'COALITION', 'CONSTITUTIONAL_CRISIS'] &&
+             data.highestOffice is string && data.highestOffice.size() >= 1 && data.highestOffice.size() <= 60 &&
+             data.campaignsPlayed is int && data.campaignsPlayed >= 0 && data.campaignsPlayed <= 10000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCampaignSave(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.saveName is string && data.saveName.size() >= 1 && data.saveName.size() <= 80 &&
+             data.leaderName is string && data.leaderName.size() >= 1 && data.leaderName.size() <= 60 &&
+             data.partyName is string && data.partyName.size() >= 1 && data.partyName.size() <= 80 &&
+             data.partyAbbr is string && data.partyAbbr.size() >= 1 && data.partyAbbr.size() <= 12 &&
+             data.currentOffice is string && data.currentOffice.size() >= 1 && data.currentOffice.size() <= 40 &&
+             data.homeStateCode is string && data.homeStateCode.size() >= 2 && data.homeStateCode.size() <= 6 &&
+             data.difficulty is string &&
+             data.difficulty in ['REFORMER', 'COALITION', 'CONSTITUTIONAL_CRISIS'] &&
+             data.historicalMode is bool &&
+             data.turnNumber is int && data.turnNumber >= 1 && data.turnNumber <= 100000 &&
+             data.currentYear is int && data.currentYear >= 1950 && data.currentYear <= 2200 &&
+             data.currentMonth is int && data.currentMonth >= 1 && data.currentMonth <= 12 &&
+             data.publicApproval is number && data.publicApproval >= 0 && data.publicApproval <= 100 &&
+             data.nationalGdpGrowth is number && data.nationalGdpGrowth >= -30 && data.nationalGdpGrowth <= 30 &&
+             data.lokSabhaSeats is int && data.lokSabhaSeats >= 0 && data.lokSabhaSeats <= 543 &&
+             data.stateAssemblySeats is int && data.stateAssemblySeats >= 0 && data.stateAssemblySeats <= 403 &&
+             data.stateSnapshot is map && data.stateSnapshot.keys().size() >= 1 && data.stateSnapshot.keys().size() <= 60 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChronicleEntry(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.campaignId is string && isValidId(data.campaignId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.category is string &&
+             data.category in ['ELECTION', 'LEGISLATION', 'CABINET', 'CENTRE_STATE', 'CRISIS', 'DIPLOMACY', 'CONSTITUTION'] &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 600 &&
+             data.simulatedDate is string && data.simulatedDate.size() >= 3 && data.simulatedDate.size() <= 40 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // 4. Collection match blocks
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'preferredDifficulty',
+                         'highestOffice', 'campaignsPlayed', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'preferredDifficulty',
+                         'highestOffice', 'campaignsPlayed', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'preferredDifficulty', 'highestOffice', 'campaignsPlayed', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /campaigns/{campaignId} {
+        allow get: if isOwner(userId) && isValidId(campaignId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(campaignId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'saveName', 'leaderName', 'partyName', 'partyAbbr',
+                           'currentOffice', 'homeStateCode', 'difficulty', 'historicalMode',
+                           'turnNumber', 'currentYear', 'currentMonth', 'publicApproval',
+                           'nationalGdpGrowth', 'lokSabhaSeats', 'stateAssemblySeats',
+                           'stateSnapshot', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'saveName', 'leaderName', 'partyName', 'partyAbbr',
+                           'currentOffice', 'homeStateCode', 'difficulty', 'historicalMode',
+                           'turnNumber', 'currentYear', 'currentMonth', 'publicApproval',
+                           'nationalGdpGrowth', 'lokSabhaSeats', 'stateAssemblySeats',
+                           'stateSnapshot', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCampaignSave(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(campaignId) &&
+                         isValidCampaignSave(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'saveName', 'leaderName', 'partyName', 'partyAbbr',
+                           'currentOffice', 'homeStateCode', 'difficulty', 'historicalMode',
+                           'turnNumber', 'currentYear', 'currentMonth', 'publicApproval',
+                           'nationalGdpGrowth', 'lokSabhaSeats', 'stateAssemblySeats',
+                           'stateSnapshot', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(campaignId);
+      }
+
+      match /chronicles/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'campaignId', 'title', 'category',
+                           'summary', 'simulatedDate', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'campaignId', 'title', 'category',
+                           'summary', 'simulatedDate', 'createdAt'
+                         ]) &&
+                         isValidChronicleEntry(incoming());
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+    }
+  }
+}

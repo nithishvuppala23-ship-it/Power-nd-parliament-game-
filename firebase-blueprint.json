@@ -1,0 +1,202 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player profile storing career preferences and overall milestones.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the player."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in career header."
+        },
+        "preferredDifficulty": {
+          "type": "string",
+          "enum": ["REFORMER", "COALITION", "CONSTITUTIONAL_CRISIS"],
+          "description": "Default simulation difficulty."
+        },
+        "highestOffice": {
+          "type": "string",
+          "description": "Highest constitutional office achieved across campaigns."
+        },
+        "campaignsPlayed": {
+          "type": "integer",
+          "description": "Total campaigns initiated."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest profile update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "displayName", "preferredDifficulty", "highestOffice", "campaignsPlayed", "createdAt", "updatedAt"]
+    },
+    "CampaignSave": {
+      "title": "CampaignSave",
+      "description": "Complete political simulation save slot containing summary metrics and structured native Map stateSnapshot.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "saveName": {
+          "type": "string",
+          "description": "Player-assigned save slot title."
+        },
+        "leaderName": {
+          "type": "string",
+          "description": "Political leader character name."
+        },
+        "partyName": {
+          "type": "string",
+          "description": "Political party full name."
+        },
+        "partyAbbr": {
+          "type": "string",
+          "description": "Party abbreviation."
+        },
+        "currentOffice": {
+          "type": "string",
+          "description": "Current constitutional office held."
+        },
+        "homeStateCode": {
+          "type": "string",
+          "description": "Home state or UT postal code."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["REFORMER", "COALITION", "CONSTITUTIONAL_CRISIS"],
+          "description": "Campaign difficulty mode."
+        },
+        "historicalMode": {
+          "type": "boolean",
+          "description": "Whether real-world historical era simulation mode is active."
+        },
+        "turnNumber": {
+          "type": "integer",
+          "description": "Current simulation turn index."
+        },
+        "currentYear": {
+          "type": "integer",
+          "description": "Current simulated calendar year."
+        },
+        "currentMonth": {
+          "type": "integer",
+          "description": "Current simulated calendar month (1-12)."
+        },
+        "publicApproval": {
+          "type": "number",
+          "description": "National or state public approval rating (0-100)."
+        },
+        "nationalGdpGrowth": {
+          "type": "number",
+          "description": "Annualized real GDP growth percentage."
+        },
+        "lokSabhaSeats": {
+          "type": "integer",
+          "description": "Seats held by player party/coalition in Lok Sabha (0-543)."
+        },
+        "stateAssemblySeats": {
+          "type": "integer",
+          "description": "Seats held by player party in home State Legislative Assembly."
+        },
+        "stateSnapshot": {
+          "type": "object",
+          "description": "Structured native Map storing full simulation state (parties, states, bills, budgets, grants, crises, diplomacy, media)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when campaign was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest save (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "saveName",
+        "leaderName",
+        "partyName",
+        "partyAbbr",
+        "currentOffice",
+        "homeStateCode",
+        "difficulty",
+        "historicalMode",
+        "turnNumber",
+        "currentYear",
+        "currentMonth",
+        "publicApproval",
+        "nationalGdpGrowth",
+        "lokSabhaSeats",
+        "stateAssemblySeats",
+        "stateSnapshot",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChronicleEntry": {
+      "title": "ChronicleEntry",
+      "description": "Historical constitutional event or Gazette milestone recorded during gameplay.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "campaignId": {
+          "type": "string",
+          "description": "Parent campaign save document ID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Headline of the constitutional milestone."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["ELECTION", "LEGISLATION", "CABINET", "CENTRE_STATE", "CRISIS", "DIPLOMACY", "CONSTITUTION"],
+          "description": "Milestone category."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Detailed Gazette or historical summary."
+        },
+        "simulatedDate": {
+          "type": "string",
+          "description": "Formatted simulated month and year."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when logged (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "campaignId", "title", "category", "summary", "simulatedDate", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Player profile document isolated per authenticated Google user."
+    },
+    "/users/{userId}/campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/CampaignSave" },
+      "description": "Player campaign save slots isolated under the user's document."
+    },
+    "/users/{userId}/chronicles/{entryId}": {
+      "schema": { "$ref": "#/entities/ChronicleEntry" },
+      "description": "Constitutional chronicle entries logged per player."
+    }
+  }
+}
